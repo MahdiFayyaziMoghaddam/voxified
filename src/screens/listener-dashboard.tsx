@@ -1,17 +1,16 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
 
-import type { MicState, TranscriptCard as Transcript, VoiceCommand } from "@/types";
+import type { MicState, Paragraph, VoiceCommand } from "@/types";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/icon-button";
 import { MicOrb, ORB_LABELS } from "@/components/mic-orb";
 import { Switch } from "@/components/switch";
 import { TranscriptCard } from "@/components/transcript-card";
-import { ACTION_META } from "@/components/action-meta";
 
 export type ListenerDashboardProps = {
   micState?: MicState;
   onToggleMic?: () => void;
-  transcripts?: Transcript[];
+  transcripts?: Paragraph[];
   commands?: VoiceCommand[];
   onAddCommand?: () => void;
   onEditCommand?: (command: VoiceCommand) => void;
@@ -93,29 +92,30 @@ export function ListenerDashboard({
                 key={command.id}
                 className="flex min-h-[50px] w-full items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-2"
               >
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="font-mono text-[13px] leading-[18px] font-medium text-brand-soft">
-                    &quot;{command.phrase}&quot;
-                  </span>
-                  <span className="text-sm leading-[22px] text-muted-foreground">
-                    {ACTION_META[command.action].label}
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <span className="shrink-0 text-sm leading-5 font-medium text-foreground">{command.title}</span>
+                  <span
+                    title={command.command}
+                    className="min-w-0 truncate font-mono text-[13px] leading-[18px] text-brand-soft"
+                  >
+                    {command.command}
                   </span>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <IconButton
-                    label={`Edit ${command.phrase}`}
+                    label={`Edit ${command.title}`}
                     icon={Pencil}
                     variant="ghost"
                     onClick={() => onEditCommand?.(command)}
                   />
                   <IconButton
-                    label={`Delete ${command.phrase}`}
+                    label={`Delete ${command.title}`}
                     icon={Trash2}
                     variant="ghost"
                     onClick={() => onDeleteCommand?.(command.id)}
                   />
                   <Switch
-                    label={`Toggle ${command.phrase} command`}
+                    label={`Toggle ${command.title} command`}
                     checked={command.enabled}
                     onCheckedChange={(enabled) => onToggleCommand?.(command.id, enabled)}
                   />

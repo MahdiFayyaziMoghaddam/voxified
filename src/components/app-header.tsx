@@ -5,7 +5,6 @@ import { StatusPill } from "@/components/status-pill";
 const TABS: { value: Screen; label: string }[] = [
   { value: "listener", label: "Listener" },
   { value: "history", label: "History" },
-  { value: "settings", label: "Settings" },
 ];
 
 // Waveform mark from Figma (node 1:8): five rounded vertical strokes.
@@ -38,7 +37,7 @@ export function AppHeader({ active, onNavigate, status = "ready" }: AppHeaderPro
         <button
           type="button"
           onClick={() => onNavigate("listener")}
-          className="flex items-center gap-2 rounded-lg focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="flex cursor-pointer items-center gap-2 rounded-lg focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           <BrandMark />
           <span className="text-lg leading-6 font-semibold tracking-[-0.1px] text-foreground">Voxified</span>
@@ -54,7 +53,7 @@ export function AppHeader({ active, onNavigate, status = "ready" }: AppHeaderPro
                 aria-current={isActive ? "page" : undefined}
                 onClick={() => onNavigate(tab.value)}
                 className={cn(
-                  "rounded-full border px-4 py-1.5 text-xs leading-4 font-medium tracking-[0.2px] transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                  "cursor-pointer rounded-full border px-4 py-1.5 text-xs leading-4 font-medium tracking-[0.2px] transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
                   isActive
                     ? "border-brand bg-secondary text-brand-soft"
                     : "border-transparent text-muted-foreground hover:text-foreground",
