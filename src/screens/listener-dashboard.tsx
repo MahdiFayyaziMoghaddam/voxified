@@ -40,14 +40,11 @@ export function ListenerDashboard({
       </section>
 
       <section aria-label="Live transcriptions" className="mx-auto flex w-full max-w-[768px] flex-col gap-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <h2 className="text-lg leading-6 font-semibold tracking-[-0.1px] text-foreground">Live Transcriptions</h2>
-            <span className="inline-flex h-[22px] min-w-[26px] items-center justify-center rounded-full border border-brand bg-brand-deep px-2 text-xs leading-4 text-brand-tint">
-              {transcripts.length}
-            </span>
-          </div>
-          <span className="text-xs leading-4 font-medium tracking-[0.2px] text-muted-foreground">Fades after 15s</span>
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg leading-6 font-semibold tracking-[-0.1px] text-foreground">Live Transcriptions</h2>
+          <span className="inline-flex h-[22px] min-w-[26px] items-center justify-center rounded-full border border-brand bg-brand-deep px-2 text-xs leading-4 text-brand-tint">
+            {transcripts.length}
+          </span>
         </div>
         {transcripts.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-border px-6 py-10 text-center text-sm text-muted-foreground">
