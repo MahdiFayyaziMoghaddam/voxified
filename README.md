@@ -74,7 +74,7 @@ DESIGN.md       Design specification (Figma-derived tokens, screens, component m
 pnpm test
 ```
 
-Vitest runs the frontend unit and integration tests in `src/__tests__` (speech controller, paragraph splitter, command matcher, IPC wrapper, modal, history, dashboard/orb, app integration, etc. — 79 test cases). The Rust crate also has three unit tests (`validate_command`, `parse_speech_line`; run with `cargo test` in `src-tauri/`).
+Vitest runs the frontend unit and integration tests in `src/__tests__` (12 test files: speech controller, Windows speech fallback, paragraph splitter, command matcher, IPC wrapper, modal, history, dashboard/orb, sound, types, cursor pointer, app integration — 107 test cases). The Rust crate also has three unit tests (`validate_command`, `parse_speech_line`; run with `cargo test` in `src-tauri/`).
 
 ## Limitations and known issues
 
