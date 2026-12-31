@@ -1,3 +1,6 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+
 type SpeechRecognitionAlternativeLike = {
   transcript: string;
 };
@@ -39,6 +42,15 @@ type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 type SpeechWindow = {
   SpeechRecognition?: SpeechRecognitionConstructor;
   webkitSpeechRecognition?: SpeechRecognitionConstructor;
+};
+
+type SpeechResultPayload = {
+  text: string;
+  is_final: boolean;
+};
+
+type SpeechErrorPayload = {
+  message: string;
 };
 
 /** Base delay before an automatic restart after a recognition run ends. */
@@ -84,8 +96,17 @@ function getSpeechRecognitionConstructor(): SpeechRecognitionConstructor | undef
   return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
 }
 
+function isTauriRuntime(): boolean {
+  try {
+    if (typeof isTauri === "function" && isTauri()) return true;
+  } catch {
+    // Fall through to the internals check below.
+  }
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
 export function isSpeechRecognitionSupported(): boolean {
-  return getSpeechRecognitionConstructor() !== undefined;
+  return getSpeechRecognitionConstructor() !== undefined || isTauriRuntime();
 }
 
 function readTranscript(
@@ -118,13 +139,11 @@ function readTranscript(
  * Listening auto-restarts after non-fatal ends/errors using a delayed backoff
  * until stop()/dispose(), or until MAX_CONSECUTIVE_ERRORS is reached.
  */
-export function createSpeechController(
+function createWebSpeechController(
+  Recognition: SpeechRecognitionConstructor,
   callbacks: SpeechControllerCallbacks,
-  language = "en-US",
+  language: string,
 ): SpeechController {
-  const Recognition = getSpeechRecognitionConstructor();
-  const supported = Recognition !== undefined;
-
   let recognition: SpeechRecognitionLike | null = null;
   let shouldListen = false;
   let listening = false;
@@ -229,8 +248,7 @@ export function createSpeechController(
     scheduleRestart();
   }
 
-  function createRecognition(): SpeechRecognitionLike | null {
-    if (!Recognition) return null;
+  function createRecognition(): SpeechRecognitionLike {
     const instance = new Recognition();
     instance.continuous = true;
     instance.interimResults = true;
@@ -249,14 +267,10 @@ export function createSpeechController(
   }
 
   return {
-    supported,
+    supported: true,
 
     start() {
       if (disposed) return;
-      if (!supported) {
-        callbacks.onError?.("unsupported");
-        return;
-      }
       if (shouldListen) return;
 
       resetSession();
@@ -288,4 +302,142 @@ export function createSpeechController(
       setListening(false);
     },
   };
+}
+
+/**
+ * Fallback for WebView2 where the Web Speech API is missing: drives the
+ * Windows SAPI listener exposed by the Rust `start_speech_listener` /
+ * `stop_speech_listener` commands and their `speech-result` / `speech-error`
+ * events. Matches the `onText(combinedText, isFinal)` contract; SAPI
+ * hypotheses are interim text and `SpeechRecognized` results are final.
+ */
+export function createWindowsSpeechController(
+  callbacks: SpeechControllerCallbacks,
+): SpeechController {
+  const supported = isTauriRuntime();
+
+  let shouldListen = false;
+  let listening = false;
+  let disposed = false;
+  let finalPrefix = "";
+  let unlisteners: UnlistenFn[] = [];
+
+  function setListening(value: boolean) {
+    if (listening === value) return;
+    listening = value;
+    callbacks.onListeningChange?.(value);
+  }
+
+  function releaseListeners() {
+    const current = unlisteners;
+    unlisteners = [];
+    for (const unlisten of current) {
+      try {
+        unlisten();
+      } catch {
+        // Listener already removed.
+      }
+    }
+  }
+
+  function stopBackend() {
+    try {
+      const pending = invoke("stop_speech_listener");
+      if (pending && typeof pending.catch === "function") {
+        pending.catch(() => undefined);
+      }
+    } catch {
+      // Backend unavailable; nothing to stop.
+    }
+  }
+
+  function handleResult(payload: SpeechResultPayload) {
+    if (!shouldListen || !payload || typeof payload.text !== "string") return;
+    if (payload.is_final) {
+      finalPrefix += payload.text;
+      callbacks.onText(finalPrefix, true);
+    } else {
+      callbacks.onText(finalPrefix + payload.text, false);
+    }
+  }
+
+  function handleBackendError() {
+    if (!shouldListen) return;
+    shouldListen = false;
+    releaseListeners();
+    stopBackend();
+    callbacks.onError?.("service-not-allowed");
+    setListening(false);
+  }
+
+  async function startBackend() {
+    try {
+      const offResult = await listen<SpeechResultPayload>("speech-result", (event) =>
+        handleResult(event.payload),
+      );
+      unlisteners.push(offResult);
+      const offError = await listen<SpeechErrorPayload>("speech-error", () =>
+        handleBackendError(),
+      );
+      unlisteners.push(offError);
+      if (!shouldListen) {
+        releaseListeners();
+        return;
+      }
+      await invoke("start_speech_listener");
+      if (!shouldListen) {
+        releaseListeners();
+        stopBackend();
+        return;
+      }
+      setListening(true);
+    } catch {
+      if (!shouldListen) return;
+      shouldListen = false;
+      releaseListeners();
+      callbacks.onError?.("audio-capture");
+      listening = false;
+      callbacks.onListeningChange?.(false);
+    }
+  }
+
+  return {
+    supported,
+
+    start() {
+      if (disposed) return;
+      if (!supported) {
+        callbacks.onError?.("unsupported");
+        return;
+      }
+      if (shouldListen) return;
+      shouldListen = true;
+      finalPrefix = "";
+      void startBackend();
+    },
+
+    stop() {
+      shouldListen = false;
+      releaseListeners();
+      stopBackend();
+      setListening(false);
+    },
+
+    dispose() {
+      disposed = true;
+      shouldListen = false;
+      releaseListeners();
+      stopBackend();
+      setListening(false);
+    },
+  };
+}
+
+export function createSpeechController(
+  callbacks: SpeechControllerCallbacks,
+  language = "en-US",
+): SpeechController {
+  const Recognition = getSpeechRecognitionConstructor();
+  if (!Recognition) return createWindowsSpeechController(callbacks);
+  return createWebSpeechController(Recognition, callbacks, language);
 }
